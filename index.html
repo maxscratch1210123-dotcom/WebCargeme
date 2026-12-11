@@ -1,0 +1,1650 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+<title>Car Collector 3D Demo 1.2</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; font-family:'Segoe UI',Roboto,Arial,sans-serif; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#111; color:#fff; }
+  #game { position:fixed; inset:0; }
+
+  #welcome-screen { position:fixed; inset:0; z-index:2000; background:#0a0a0c; display:flex; flex-direction:column; align-items:center; justify-content:center; transition:opacity 0.5s; text-align:center; }
+  #welcome-screen.hidden { opacity:0; pointer-events:none; }
+  #welcome-screen h1 { font-size:32px; color:#f1c40f; margin-bottom:10px; text-shadow:0 0 20px rgba(241,196,15,0.5); }
+  #welcome-screen p { color:#aaa; margin-bottom:30px; font-size:14px; max-width:80%; }
+
+  #loading-screen { position:fixed; inset:0; z-index:1000; background:#0a0a0c; display:flex; flex-direction:column; align-items:center; justify-content:center; transition:opacity 0.5s; }
+  #loading-screen.hidden { opacity:0; pointer-events:none; }
+  .loader { border:4px solid #333; border-top:4px solid #f1c40f; border-radius:50%; width:50px; height:50px; animation:spin 1s linear infinite; margin-bottom:20px; }
+  @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+  #hud { position:fixed; inset:0; pointer-events:none; z-index:10; }
+  #top-bar { position:absolute; top:15px; right:15px; display:flex; flex-direction:column; gap:10px; align-items:flex-end; }
+  .hud-pill { background:rgba(30,30,40,0.8); padding:8px 16px; border-radius:20px; font-size:16px; font-weight:bold; color:#fff; border:1px solid rgba(255,255,255,0.1); }
+  
+  #mini-map { position:fixed; top:15px; left:20px; width:100px; height:100px; background:rgba(0,0,0,0.6); border:2px solid #555; border-radius:50%; z-index:15; pointer-events:none; overflow:hidden; }
+  #map-canvas { width:100%; height:100%; }
+
+  #radio-hint { position:fixed; bottom:230px; right:20px; background:rgba(0,0,0,0.8); color:#7fff7f; padding:8px 16px; border-radius:20px; font-size:12px; border:1px solid #7fff7f; display:none; pointer-events:none; z-index:30; }
+  #floating-text { position:fixed; color:#f1c40f; font-size:20px; font-weight:bold; pointer-events:none; z-index:50; text-shadow:0 0 10px #000; opacity:0; transition:transform 0.5s, opacity 0.5s; }
+
+  #speedo { position:absolute; bottom:30px; left:50%; transform:translateX(-50%); text-align:center; }
+  #speedVal { font-size:36px; font-weight:800; letter-spacing:1px; color:#fff; text-shadow:0 2px 10px rgba(0,0,0,0.8); }
+  #speedUnit { font-size:12px; color:#aaa; text-transform:uppercase; letter-spacing:2px; }
+  #gearBox { position:absolute; bottom:30px; left:20px; font-size:28px; font-weight:900; color:#fff; text-shadow:0 2px 10px rgba(0,0,0,0.8); }
+  
+  #blinkerL, #blinkerR { position:absolute; top:70px; font-size:24px; color:#4CAF50; opacity:0; font-weight:bold; }
+  #blinkerL { left:20px; } #blinkerR { right:20px; }
+  .blink-on { animation:blink 0.8s infinite; }
+  @keyframes blink { 0%,49%{opacity:1;} 50%,100%{opacity:0.1;} }
+
+  #controls { position:fixed; inset:0; pointer-events:none; z-index:20; }
+  .ctrl-btn { position:absolute; pointer-events:auto; display:flex; align-items:center; justify-content:center; 
+    border-radius:50%; background:rgba(20,20,25,0.6); border:2px solid rgba(255,255,255,0.15); 
+    color:#fff; font-weight:bold; backdrop-filter:blur(5px); touch-action:none; transition:background 0.1s; }
+  .ctrl-btn:active, .ctrl-btn.active { background:rgba(50,50,60,0.8); border-color:rgba(255,255,255,0.5); }
+  
+  #btn-gas { width:90px; height:90px; right:20px; bottom:130px; font-size:28px; }
+  #btn-brake { width:80px; height:80px; right:20px; bottom:30px; font-size:24px; }
+  #btn-left { width:80px; height:80px; left:20px; bottom:30px; font-size:28px; }
+  #btn-right { width:80px; height:80px; left:110px; bottom:30px; font-size:28px; }
+  #btn-hand { width:60px; height:60px; left:20px; bottom:130px; font-size:12px; }
+  #btn-blinkL { width:50px; height:50px; left:20px; top:20px; font-size:16px; border-radius:12px; }
+  #btn-blinkR { width:50px; height:50px; right:120px; top:20px; font-size:16px; border-radius:12px; }
+  #btn-up { width:50px; height:50px; right:120px; bottom:130px; font-size:22px; border-radius:12px; }
+  #btn-down { width:50px; height:50px; right:120px; bottom:70px; font-size:22px; border-radius:12px; }
+  #btn-menu { width:50px; height:50px; left:50%; transform:translateX(-50%); top:15px; font-size:20px; pointer-events:auto; z-index:25; border-radius:12px; }
+
+  .screen { position:fixed; inset:0; z-index:100; display:none; flex-direction:column; background:#0a0a0c; color:#fff; padding:20px; overflow-y:auto; }
+  .screen.show { display:flex; }
+  .screen h1 { text-align:center; font-size:22px; margin-bottom:20px; color:#fff; font-weight:600; letter-spacing:1px; }
+  
+  .menu-header { display:flex; align-items:center; gap:15px; margin-bottom:25px; }
+  .menu-header .back-btn { font-size:24px; cursor:pointer; color:#fff; padding:5px; }
+  .menu-header h1 { margin:0; font-size:24px; color:#aaa; font-weight:400; }
+  
+  .money-bar { display:flex; justify-content:flex-end; gap:10px; margin-bottom:20px; flex-wrap:wrap; }
+  .money-pill { background:#1c1c22; border:1px solid #333; padding:8px 16px; border-radius:20px; font-size:15px; font-weight:bold; display:flex; align-items:center; }
+  .money-pill .accent { color:#f1c40f; margin-left:5px; }
+
+  .menu-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:30px; }
+  .menu-card { background:#141419; border:1px solid #2a2a35; border-radius:12px; padding:20px 15px; text-align:left; cursor:pointer; transition:0.2s; position:relative; overflow:hidden; }
+  .menu-card:active { background:#1c1c24; transform:scale(0.98); }
+  .menu-card .title { font-size:14px; font-weight:600; color:#ccc; text-transform:uppercase; letter-spacing:1px; margin-top:10px; }
+  .menu-card.full { grid-column:span 2; padding:20px; display:flex; align-items:center; justify-content:center; }
+  
+  .btn { background:#2a2a35; border:1px solid #3a3a45; color:#fff; padding:14px 24px; border-radius:10px; font-size:15px; font-weight:600; cursor:pointer; margin:8px 0; transition:0.1s; text-align:center; width:100%; }
+  .btn:active { background:#3a3a45; transform:scale(0.98); }
+  .btn.primary { background:#3a3a45; border-color:#555; }
+  .btn.gold { background:linear-gradient(45deg,#b8860b,#f1c40f); border-color:#f1c40f; color:#111; }
+
+  .car-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:12px; margin-bottom:20px; }
+  .car-card { background:#141419; border:1px solid #2a2a35; border-radius:10px; padding:12px; cursor:pointer; position:relative; }
+  .car-card.selected { border-color:#fff; box-shadow:0 0 0 1px #fff; }
+  .car-card .name { font-size:13px; font-weight:bold; margin-bottom:4px; }
+  .car-card .year { font-size:11px; color:#888; }
+  .car-card .cls { font-size:10px; color:#aaa; margin-top:6px; text-transform:uppercase; letter-spacing:0.5px; }
+  .car-card .stats { font-size:11px; color:#888; margin-top:8px; line-height:1.5; }
+  
+  .r-common    { border-color:#555 !important; }
+  .r-rare      { border-color:#4a90e2 !important; }
+  .r-epic      { border-color:#9b59b6 !important; }
+  .r-legendary { border-color:#f1c40f !important; }
+  .r-junk      { border-color:#b87333 !important; }
+
+  .stats-list { width:100%; background:#141419; border-radius:12px; padding:15px; margin-bottom:20px; }
+  .stat-row { display:flex; justify-content:space-between; padding:12px 0; border-bottom:1px solid #2a2a35; font-size:15px; }
+  .stat-row:last-child { border-bottom:none; }
+  .stat-row .val { font-weight:bold; color:#f1c40f; }
+
+  .ach-grid { display:grid; grid-template-columns:1fr; gap:10px; }
+  .ach-card { background:#141419; border:1px solid #2a2a35; border-radius:10px; padding:15px; display:flex; flex-direction:column; gap:10px; opacity:0.6; transition:0.3s; }
+  .ach-card.unlocked { opacity:1; border-color:#f1c40f; background:rgba(241,196,15,0.05); }
+  .ach-header { display:flex; align-items:center; gap:15px; }
+  .ach-icon { font-size:24px; width:40px; text-align:center; color:#555; }
+  .ach-card.unlocked .ach-icon { color:#f1c40f; }
+  .ach-info .ach-name { font-weight:bold; font-size:15px; margin-bottom:4px; }
+  .ach-info .ach-desc { font-size:12px; color:#aaa; }
+  
+  .ach-progress-bar { width:100%; height:6px; background:#2a2a35; border-radius:3px; overflow:hidden; margin-top:5px; }
+  .ach-progress-fill { height:100%; background:#f1c40f; width:0%; transition:width 0.5s ease; border-radius:3px; }
+  .ach-progress-text { font-size:11px; color:#aaa; text-align:right; margin-top:4px; }
+  
+  .ach-claim-btn { background:#f1c40f; color:#111; border:none; padding:8px 12px; border-radius:6px; font-weight:bold; cursor:pointer; margin-top:10px; display:none; }
+  .ach-card.unlocked .ach-claim-btn { display:block; }
+  .ach-card.claimed .ach-claim-btn { display:none; }
+
+  #caseAnimationOverlay { position:fixed; inset:0; z-index:200; display:none; background:rgba(0,0,0,0.95); flex-direction:column; align-items:center; justify-content:center; }
+  #caseAnimationOverlay.show { display:flex; }
+  #caseRoulette { width:100%; height:200px; position:relative; overflow:hidden; display:flex; align-items:center; border-top:2px solid #333; border-bottom:2px solid #333; background:#0d0d10; }
+  #caseTrack { display:flex; align-items:center; height:100%; position:absolute; left:0; will-change:transform; }
+  .roulette-item { width:120px; height:160px; margin:0 10px; background:#1a1a20; border:2px solid #333; border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; flex-shrink:0; transition:border-color 0.2s, box-shadow 0.2s; }
+  .roulette-item.winner { border-color:#fff; box-shadow:0 0 20px rgba(255,255,255,0.5); }
+  .roulette-item .r-name { font-size:12px; font-weight:bold; text-align:center; padding:0 5px; margin-top:10px; }
+  .roulette-item .r-year { font-size:10px; color:#888; margin-top:4px; }
+  .roulette-item .r-class { font-size:9px; color:#666; text-transform:uppercase; margin-top:2px; }
+  #casePointer { position:absolute; left:50%; top:0; bottom:0; width:4px; background:#fff; transform:translateX(-50%); z-index:10; box-shadow:0 0 15px #fff; }
+  #casePointer::before, #casePointer::after { content:''; position:absolute; left:50%; transform:translateX(-50%); width:0; height:0; border-left:10px solid transparent; border-right:10px solid transparent; }
+  #casePointer::before { top:0; border-top:15px solid #fff; }
+  #casePointer::after { bottom:0; border-bottom:15px solid #fff; }
+
+  #caseResult { position:fixed; inset:0; z-index:250; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,0.85); }
+  #caseResult.show { display:flex; }
+  #carBox { background:#141419; border:1px solid #444; padding:40px; border-radius:16px; text-align:center; animation:popIn 0.4s cubic-bezier(.2,1.5,.5,1); }
+  @keyframes popIn { 0%{transform:scale(0.8); opacity:0;} 100%{transform:scale(1); opacity:1;} }
+  #carBox .rarity-label { font-size:12px; letter-spacing:2px; text-transform:uppercase; margin-bottom:15px; color:#888; }
+  #carBox .big-name { font-size:22px; font-weight:bold; margin-bottom:8px; }
+  #carBox .big-year { font-size:14px; color:#aaa; }
+  #carBox .points-earned { font-size:13px; color:#f1c40f; margin-top:10px; }
+
+  #toast { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#222; color:#fff; padding:15px 30px; border-radius:10px; font-size:15px; z-index:300; opacity:0; pointer-events:none; transition:0.2s; border:1px solid #444; }
+  #toast.show { opacity:1; }
+  .hidden { display:none !important; }
+
+  #crashOverlay { position:fixed; inset:0; z-index:400; background:rgba(200,0,0,0.4); display:none; align-items:center; justify-content:center; flex-direction:column; }
+  #crashOverlay.show { display:flex; }
+  #crashText { font-size:32px; font-weight:bold; color:#fff; text-shadow:0 0 20px #f00; animation:shake 0.5s infinite; }
+  @keyframes shake { 0%,100%{transform:translateX(0);} 25%{transform:translateX(-5px);} 75%{transform:translateX(5px);} }
+
+  .promo-box { display:flex; gap:8px; margin:15px 0; }
+  .promo-box input { flex:1; background:#1c1c22; border:1px solid #333; color:#fff; padding:12px; border-radius:8px; font-size:14px; outline:none; }
+  .promo-box input:focus { border-color:#666; }
+  .promo-box button { background:#2a2a35; border:1px solid #3a3a45; color:#fff; padding:12px 18px; border-radius:8px; font-weight:600; cursor:pointer; }
+</style>
+</head>
+<body>
+<!-- ЭКРАН ПРИВЕТСТВИЯ -->
+<div id="welcome-screen">
+  <h1>Car Collector 3D</h1>
+  <p>Добро пожаловать в мир коллекционных машин! Собирай, катайся, ломай деревья.</p>
+  <button class="btn primary" id="btn-start" style="width:200px; font-size:18px;">НАЧАТЬ</button>
+</div>
+
+<div id="loading-screen" class="hidden">
+  <div class="loader"></div>
+  <h2 id="loading-text">Генерация города...</h2>
+  <p style="color:#666; font-size:12px; margin-top:10px;">Оптимизация под ваше устройство</p>
+</div>
+
+<div id="game"></div>
+
+<div id="radio-container" style="display:none;">
+  <div class="RP-SCRIPT"><a class="RP-LINK" href="https://radiopotok.ru/radio/767">Эльдорадио</a></div>
+  <script defer src="https://radiopotok.ru/f/script6.1/767.js" charset="UTF-8"></script>
+</div>
+
+<div id="hud">
+  <div id="top-bar">
+    <div class="hud-pill" id="pointsHud">★ 0</div>
+    <div class="hud-pill" id="moneyHud">0 P</div>
+  </div>
+  <div id="blinkerL">L</div><div id="blinkerR">R</div>
+  <div id="gearBox">N</div>
+  <div id="speedo"><div id="speedVal">0</div><div id="speedUnit">km/h</div></div>
+  <div id="mini-map"><canvas id="map-canvas" width="100" height="100"></canvas></div>
+</div>
+
+<div id="radio-hint">Нажми на магнитолу</div>
+<div id="floating-text">+500 P</div>
+
+<div id="controls" class="hidden">
+  <div class="ctrl-btn" id="btn-menu">II</div>
+  <div class="ctrl-btn" id="btn-gas">GAS</div>
+  <div class="ctrl-btn" id="btn-brake">BRK</div>
+  <div class="ctrl-btn" id="btn-left">L</div>
+  <div class="ctrl-btn" id="btn-right">R</div>
+  <div class="ctrl-btn" id="btn-hand">HND</div>
+  <div class="ctrl-btn" id="btn-blinkL">L</div>
+  <div class="ctrl-btn" id="btn-blinkR">R</div>
+  <div class="ctrl-btn" id="btn-up">UP</div>
+  <div class="ctrl-btn" id="btn-down">DN</div>
+</div>
+
+<div class="screen" id="screen-menu">
+  <div class="menu-header"><div class="back-btn hidden">←</div><h1>Меню</h1></div>
+  <div class="money-bar">
+    <div class="money-pill"><span id="menuPoints" class="accent">★ 0</span> очков</div>
+    <div class="money-pill"><span id="menuMoney">10 000 P</span></div>
+  </div>
+  <div class="menu-grid">
+    <div class="menu-card full" id="btn-cases" style="background:linear-gradient(45deg,#1a2a3a,#141419);">
+      <div style="text-align:center;">
+        <div style="font-size:18px; font-weight:bold; color:#fff; margin-bottom:5px;">КЕЙСЫ</div>
+        <div style="font-size:12px; color:#888;">Обычный — 5000 P · Премиум — 45000 P</div>
+      </div>
+    </div>
+    <div class="menu-card" id="btn-play">
+      <div style="font-size:30px; margin-bottom:10px; opacity:0.8;">ГАРАЖ</div>
+      <div class="title">Мои машины</div>
+    </div>
+    <div class="menu-card" id="btn-stats">
+      <div style="font-size:30px; margin-bottom:10px; opacity:0.8;">СТАТ</div>
+      <div class="title">Статистика</div>
+    </div>
+  </div>
+  <button class="btn" id="btn-reset-progress" style="color:#ff6b6b; margin-top:20px;">СБРОСИТЬ ПРОГРЕСС</button>
+</div>
+
+<div class="screen" id="screen-garage">
+  <div class="menu-header"><div class="back-btn" id="btn-back-garage">←</div><h1>Гараж</h1></div>
+  <div class="money-bar">
+    <div class="money-pill"><span id="garagePoints" class="accent">★ 0</span> очков</div>
+    <div class="money-pill"><span id="garageMoney">0 P</span></div>
+  </div>
+  <div class="car-grid" id="garageGrid"></div>
+  <button class="btn primary" id="btn-drive">ПОЕХАТЬ</button>
+  <button class="btn" id="btn-sell" style="color:#ff6b6b;">ПРОДАТЬ</button>
+</div>
+
+<div class="screen" id="screen-cases">
+  <div class="menu-header"><div class="back-btn" id="btn-back-cases">←</div><h1>Кейсы</h1></div>
+  <div class="money-bar">
+    <div class="money-pill"><span id="casesPoints" class="accent">★ 0</span> очков</div>
+    <div class="money-pill"><span id="casesMoney">0 P</span></div>
+  </div>
+  
+  <button class="btn primary" id="btn-open-case-1" style="padding:20px; font-size:16px; margin-bottom:10px;">ОТКРЫТЬ ОБЫЧНЫЙ — 5000 P</button>
+  <button class="btn gold" id="btn-open-case-2" style="padding:20px; font-size:16px; margin-bottom:15px;">ОТКРЫТЬ ПРЕМИУМ — 45000 P</button>
+  
+  <div style="text-align:center; font-size:12px; color:#666; line-height:2;">
+    Обычный: Все редкости (включая Мусор).<br>
+    Премиум: Редкие (25%), Эпические (50%), Легендарные (25%)!
+  </div>
+
+  <div class="promo-box" style="margin-top:20px;">
+    <input type="text" id="promoInput" placeholder="Промокод...">
+    <button id="btn-promo">Активировать</button>
+  </div>
+</div>
+
+<div class="screen" id="screen-stats">
+  <div class="menu-header"><div class="back-btn" id="btn-back-stats">←</div><h1>Статистика и Ачивки</h1></div>
+  
+  <h2 style="font-size:18px; margin-bottom:10px; color:#aaa;">Статистика</h2>
+  <div class="stats-list" id="statsList"></div>
+
+  <h2 style="font-size:18px; margin-bottom:10px; color:#aaa;">Достижения</h2>
+  <div class="ach-grid" id="achList"></div>
+</div>
+
+<div id="caseAnimationOverlay">
+  <div id="caseRoulette">
+    <div id="caseTrack"></div>
+    <div id="casePointer"></div>
+  </div>
+</div>
+
+<div id="caseResult">
+  <div id="carBox">
+    <div class="rarity-label" id="resRarity"></div>
+    <div class="big-name" id="resName"></div>
+    <div class="big-year" id="resYear"></div>
+    <div class="points-earned" id="resPoints"></div>
+    <button class="btn primary" id="btn-res-ok" style="margin-top:20px;">ЗАБРАТЬ</button>
+  </div>
+</div>
+
+<div id="crashOverlay">
+  <div id="crashText">АВАРИЯ</div>
+  <button class="btn primary" id="btn-crash-ok" style="margin-top:20px; width:200px;">В ГАРАЖ</button>
+</div>
+
+<div id="toast"></div>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+console.log("%cCar Collector 3D — DEMO 1.2", "color:#e74c3c; font-weight:bold; font-size:14px;");
+
+/* ========================================================
+   ХЕШИРОВАНИЕ
+======================================================== */
+function simpleHash(str) {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash;
+  }
+  return hash.toString(16);
+}
+
+/* ========================================================
+   ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+======================================================== */
+function showToast(msg){
+  const t = document.getElementById("toast");
+  if (!t) return;
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._tm); t._tm = setTimeout(()=>t.classList.remove("show"), 1800);
+}
+
+/* ========================================================
+   АУДИО
+======================================================== */
+const AudioContext = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null, engineOscillator = null, engineOsc2 = null, engineGain = null;
+let radioNoiseSource = null, radioGain = null, radioPlaying = false;
+
+function initAudio() {
+  if (audioCtx) return;
+  try {
+    audioCtx = new AudioContext();
+    engineOscillator = audioCtx.createOscillator();
+    engineOscillator.type = 'sawtooth';
+    engineOscillator.frequency.value = 50;
+    engineOsc2 = audioCtx.createOscillator();
+    engineOsc2.type = 'sine';
+    engineOsc2.frequency.value = 25;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'lowpass'; 
+    filter.frequency.value = 600;
+    filter.Q.value = 5;
+    engineGain = audioCtx.createGain(); 
+    engineGain.gain.value = 0;
+    engineOscillator.connect(filter); 
+    engineOsc2.connect(filter);
+    filter.connect(engineGain); 
+    engineGain.connect(audioCtx.destination);
+    engineOscillator.start();
+    engineOsc2.start();
+  } catch(e) {}
+}
+
+function updateEngineSound(speed, maxSpeed, gear) {
+  if (!audioCtx || !engineOscillator || !engineGain) return;
+  const ratio = Math.min(1, Math.abs(speed) / maxSpeed);
+  const baseFreq = 40 + ratio * 100;
+  const gearFreq = gear * 12;
+  engineOscillator.frequency.setTargetAtTime(baseFreq + gearFreq, audioCtx.currentTime, 0.1);
+  engineOsc2.frequency.setTargetAtTime((baseFreq + gearFreq) / 2, audioCtx.currentTime, 0.1);
+  const vol = ratio * 0.15;
+  engineGain.gain.setTargetAtTime(vol, audioCtx.currentTime, 0.1);
+}
+
+function createWhiteNoise() {
+  if (!audioCtx) return null;
+  const bufferSize = audioCtx.sampleRate * 2;
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+  const source = audioCtx.createBufferSource(); source.buffer = buffer; source.loop = true;
+  return source;
+}
+
+function toggleRadio() {
+  if (!audioCtx) initAudio();
+  if (radioPlaying) {
+    if (radioNoiseSource) { try { radioNoiseSource.stop(); } catch(e) {} radioNoiseSource = null; }
+    if (radioGain) { try { radioGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1); } catch(e) {} }
+    let audioEl = document.querySelector('audio'); if (audioEl) try { audioEl.pause(); } catch(e) {}
+    radioPlaying = false;
+    document.getElementById("radio-hint").textContent = "Радио выключено";
+    setTimeout(() => document.getElementById("radio-hint").style.display = "none", 1500);
+  } else {
+    let audioEl = document.querySelector('audio'); if (audioEl) try { audioEl.play().catch(e => {}); } catch(e) {}
+    try {
+      radioGain = audioCtx.createGain(); radioGain.gain.value = 0.05; radioGain.connect(audioCtx.destination);
+      radioNoiseSource = createWhiteNoise();
+      if (radioNoiseSource) { radioNoiseSource.connect(radioGain); radioNoiseSource.start(); }
+    } catch(e) {}
+    radioPlaying = true;
+    document.getElementById("radio-hint").textContent = "Радио включено";
+    document.getElementById("radio-hint").style.display = "block";
+    setTimeout(() => document.getElementById("radio-hint").style.display = "none", 3000);
+  }
+}
+
+function playClickSound() {
+  if (!audioCtx) return;
+  try {
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type = 'square'; osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(300, audioCtx.currentTime + 0.1);
+    gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+    osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+  } catch(e) {}
+}
+
+function playCrashSound() {
+  if (!audioCtx) return;
+  try {
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type = 'sawtooth'; osc.frequency.setValueAtTime(100, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(20, audioCtx.currentTime + 0.8);
+    gain.gain.setValueAtTime(0.6, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.8);
+    osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.8);
+    
+    const osc2 = audioCtx.createOscillator(), gain2 = audioCtx.createGain();
+    osc2.type = 'square'; osc2.frequency.setValueAtTime(2000, audioCtx.currentTime);
+    gain2.gain.setValueAtTime(0.1, audioCtx.currentTime);
+    gain2.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+    osc2.connect(gain2); gain2.connect(audioCtx.destination); osc2.start(); osc2.stop(audioCtx.currentTime + 0.2);
+  } catch(e) {}
+}
+
+function playTreeBreakSound() {
+  if (!audioCtx) return;
+  try {
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type = 'triangle'; osc.frequency.setValueAtTime(200, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.2);
+    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+    osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.2);
+  } catch(e) {}
+}
+
+/* ========================================================
+   ДАННЫЕ МАШИН
+======================================================== */
+const CARS = [
+  { id:"vaz2101", name:"ВАЗ-2101", year:1970, class:"petrol", rarity:"common", price:6000, body:0xdddddd, interior:0x1a1a1a, stats:{ topSpeed:130, accel:18.0, handling:4, weight:955 } },
+  { id:"vaz2103", name:"ВАЗ-2103", year:1972, class:"petrol", rarity:"common", price:7000, body:0xaaddaa, interior:0x1a1a1a, stats:{ topSpeed:145, accel:16.5, handling:4, weight:1035 } },
+  { id:"vaz2106", name:"ВАЗ-2106", year:1976, class:"petrol", rarity:"common", price:7500, body:0xddccaa, interior:0x1a1a1a, stats:{ topSpeed:155, accel:16.0, handling:4, weight:1050 } },
+  { id:"vaz2107", name:"ВАЗ-2107", year:1982, class:"petrol", rarity:"common", price:7800, body:0xaaccdd, interior:0x1a1a1a, stats:{ topSpeed:150, accel:16.2, handling:4, weight:1060 } },
+  { id:"vaz21099", name:"ВАЗ-21099", year:1990, class:"petrol", rarity:"common", price:11000, body:0x22aa22, interior:0x1a1a1a, stats:{ topSpeed:150, accel:14.5, handling:5, weight:1050 } },
+  { id:"vaz2110", name:"ВАЗ-2110", year:1996, class:"petrol", rarity:"common", price:13000, body:0x3333bb, interior:0x1a1a1a, stats:{ topSpeed:170, accel:12.5, handling:5, weight:1050 } },
+  { id:"vaz2114", name:"ВАЗ-2114", year:2001, class:"petrol", rarity:"common", price:14000, body:0xbb3333, interior:0x1a1a1a, stats:{ topSpeed:165, accel:13.0, handling:5, weight:1000 } },
+  { id:"vaz2115", name:"ВАЗ-2115", year:1997, class:"petrol", rarity:"common", price:13500, body:0xbbbb22, interior:0x1a1a1a, stats:{ topSpeed:170, accel:12.8, handling:5, weight:1040 } },
+  { id:"vaz21081", name:"ВАЗ-21081", year:1988, class:"petrol", rarity:"common", price:8000, body:0xaa3333, interior:0x1a1a1a, stats:{ topSpeed:140, accel:16.0, handling:4, weight:1050 } },
+  { id:"vaz2108", name:"ВАЗ-2108", year:1984, class:"petrol", rarity:"common", price:9000, body:0xeeeeee, interior:0x1a1a1a, stats:{ topSpeed:145, accel:15.5, handling:5, weight:1000 } },
+  { id:"vaz21093", name:"ВАЗ-21093", year:1990, class:"petrol", rarity:"common", price:12000, body:0x2222aa, interior:0x1a1a1a, stats:{ topSpeed:150, accel:14.5, handling:5, weight:1050 } },
+  { id:"skodaslavia", name:"Skoda Slavia", year:2024, class:"electric", rarity:"common", price:15000, body:0x2e8b57, interior:0x1a1a1a, stats:{ topSpeed:180, accel:9.2, handling:6, weight:1300 } },
+  { id:"granta", name:"Lada Granta", year:2011, class:"petrol", rarity:"common", price:16000, body:0x445566, interior:0x151515, stats:{ topSpeed:170, accel:11.5, handling:6, weight:1080 } },
+  { id:"opelmokkael", name:"Opel Mokka Electric", year:2021, class:"electric", rarity:"common", price:20000, body:0x88cc88, interior:0x1c1c1c, stats:{ topSpeed:150, accel:8.9, handling:6, weight:1550 } },
+  { id:"solaris", name:"Hyundai Solaris", year:2010, class:"petrol", rarity:"common", price:15000, body:0xaaaaaa, interior:0x1a1a1a, stats:{ topSpeed:190, accel:10.5, handling:6, weight:1150 } },
+  { id:"niva", name:"Lada Niva Legend", year:1977, class:"petrol", rarity:"rare", price:12000, body:0x8b4513, interior:0x1a1a1a, stats:{ topSpeed:140, accel:19.0, handling:5, weight:1210 } },
+  { id:"tiggo", name:"Chery Tiggo 7 Pro", year:2020, class:"petrol", rarity:"rare", price:22000, body:0xdddddd, interior:0x1a1a1a, stats:{ topSpeed:190, accel:9.5, handling:6, weight:1500 } },
+  { id:"moskvich412", name:"Москвич-412", year:1967, class:"petrol", rarity:"junk", price:3000, body:0x777777, interior:0x1a1a1a, stats:{ topSpeed:140, accel:17.0, handling:3, weight:1045 } },
+  { id:"moskvich2140", name:"Москвич-2140", year:1976, class:"petrol", rarity:"junk", price:3500, body:0x888888, interior:0x1a1a1a, stats:{ topSpeed:145, accel:16.5, handling:3, weight:1080 } },
+  { id:"audia6", name:"Audi A6 Allroad 3.2", year:2006, class:"petrol", rarity:"junk", price:5000, body:0x555555, interior:0x1a1a1a, stats:{ topSpeed:210, accel:9.0, handling:6, weight:1800 } },
+  { id:"bmw320", name:"BMW 320/325 E90", year:2005, class:"petrol", rarity:"junk", price:4500, body:0x222222, interior:0x1a1a1a, stats:{ topSpeed:220, accel:8.5, handling:7, weight:1500 } },
+  { id:"yugo", name:"Yugo", year:1980, class:"petrol", rarity:"junk", price:1000, body:0xaaaaaa, interior:0x1a1a1a, stats:{ topSpeed:120, accel:20.0, handling:3, weight:800 } },
+  { id:"fordpinto", name:"Ford Pinto", year:1971, class:"petrol", rarity:"junk", price:2000, body:0xaa3333, interior:0x1a1a1a, stats:{ topSpeed:140, accel:16.0, handling:3, weight:950 } },
+  { id:"gwiz", name:"G-Wiz", year:2001, class:"electric", rarity:"junk", price:1500, body:0x88cc88, interior:0x1a1a1a, stats:{ topSpeed:80, accel:25.0, handling:2, weight:600 } },
+  { id:"vaz2105_vfts", name:"Лада-2105 ВФТС", year:1984, class:"petrol", rarity:"rare", price:18000, body:0xc0c0c0, interior:0x101010, stats:{ topSpeed:180, accel:9.5, handling:7, weight:1000 } },
+  { id:"vesta", name:"Lada Vesta", year:2015, class:"petrol", rarity:"rare", price:24000, body:0x3a5f8a, interior:0x1c1c1c, stats:{ topSpeed:185, accel:10.5, handling:7, weight:1230 } },
+  { id:"peugeot405", name:"Peugeot 405 T16", year:1993, class:"petrol", rarity:"rare", price:25000, body:0x1a4d8f, interior:0x2b2b2b, stats:{ topSpeed:260, accel:6.1, handling:7, weight:1250 } },
+  { id:"ladaura", name:"Lada e-Aura", year:2025, class:"electric", rarity:"rare", price:28000, body:0xdddddd, interior:0x151515, stats:{ topSpeed:160, accel:9.5, handling:5, weight:1400 } },
+  { id:"opelmokka", name:"Opel Mokka GSE", year:2021, class:"petrol", rarity:"rare", price:30000, body:0x666666, interior:0x151515, stats:{ topSpeed:210, accel:7.5, handling:7, weight:1450 } },
+  { id:"niofirefly", name:"Nio Firefly", year:2024, class:"electric", rarity:"rare", price:32000, body:0x5a5a5a, interior:0x1e1e1e, stats:{ topSpeed:175, accel:7.8, handling:7, weight:1350 } },
+  { id:"kalina_nfr", name:"Lada Kalina NFR", year:2016, class:"petrol", rarity:"rare", price:35000, body:0xff2200, interior:0x151515, stats:{ topSpeed:210, accel:8.5, handling:7, weight:1150 } },
+  { id:"evolute_ijoy", name:"Evolute i-Joy", year:2023, class:"electric", rarity:"rare", price:22000, body:0x4a6a8a, interior:0x1a1a1a, stats:{ topSpeed:160, accel:9.0, handling:6, weight:1500 } },
+  { id:"vw_tcross", name:"Volkswagen T-Cross", year:2020, class:"petrol", rarity:"rare", price:26000, body:0x6a4a8a, interior:0x1a1a1a, stats:{ topSpeed:190, accel:9.5, handling:7, weight:1350 } },
+  { id:"hondansx", name:"Honda NSX (NC1)", year:1990, class:"petrol", rarity:"epic", price:65000, body:0xcc0000, interior:0x111111, stats:{ topSpeed:270, accel:5.7, handling:9, weight:1370 } },
+  { id:"mgcyberster", name:"MG Cyberster", year:2024, class:"electric", rarity:"epic", price:70000, body:0x8b0000, interior:0x200a0a, stats:{ topSpeed:250, accel:4.9, handling:8, weight:1850 } },
+  { id:"nissan_gtr", name:"Nissan GT-R R35", year:2007, class:"petrol", rarity:"epic", price:80000, body:0xaaaaaa, interior:0x111111, stats:{ topSpeed:310, accel:3.5, handling:9, weight:1740 } },
+  { id:"bmw_m3", name:"BMW M3 (E46)", year:2000, class:"petrol", rarity:"epic", price:75000, body:0x3366cc, interior:0x111111, stats:{ topSpeed:250, accel:5.2, handling:8, weight:1500 } },
+  { id:"yangwang_u9", name:"Yangwang U9 Xtreme", year:2025, class:"electric", rarity:"epic", price:95000, body:0xcc3300, interior:0x111111, stats:{ topSpeed:300, accel:2.9, handling:8, weight:2475 } },
+  { id:"geometry_c", name:"Geometry C", year:2022, class:"electric", rarity:"epic", price:55000, body:0x2a6a4a, interior:0x1a1a1a, stats:{ topSpeed:200, accel:7.8, handling:7, weight:1600 } },
+  { id:"zenvo", name:"Zenvo TSR-S", year:2019, class:"petrol", rarity:"epic", price:100000, body:0xff6600, interior:0x111111, stats:{ topSpeed:325, accel:2.8, handling:9, weight:1500 } },
+  { id:"ssc", name:"SSC Tuatara", year:2020, class:"petrol", rarity:"epic", price:120000, body:0xdddddd, interior:0x111111, stats:{ topSpeed:450, accel:2.5, handling:8, weight:1247 } },
+  { id:"hennessey", name:"Hennessey Venom F5", year:2020, class:"petrol", rarity:"epic", price:130000, body:0x2222aa, interior:0x111111, stats:{ topSpeed:480, accel:2.6, handling:8, weight:1360 } },
+  { id:"renault5", name:"Renault 5 E-Tech", year:2025, class:"electric", rarity:"legendary", price:120000, body:0xffd700, interior:0x222233, stats:{ topSpeed:150, accel:8.0, handling:8, weight:1450 } },
+  { id:"audie7x", name:"Audi E7X", year:2026, class:"electric", rarity:"legendary", price:150000, body:0xaaaaaa, interior:0x1a1a1c, stats:{ topSpeed:210, accel:4.5, handling:9, weight:2400 } },
+  { id:"lamborghini_urus", name:"Lamborghini Urus Performante", year:2022, class:"petrol", rarity:"legendary", price:220000, body:0xd4af37, interior:0x111111, stats:{ topSpeed:306, accel:3.3, handling:8, weight:2150 } },
+  { id:"koenigsegg_jesko", name:"Koenigsegg Jesko Absolut", year:2023, class:"petrol", rarity:"legendary", price:400000, body:0xeeeeee, interior:0x111111, stats:{ topSpeed:530, accel:2.5, handling:9, weight:1320 } },
+  { id:"bugatti_chiron_ss", name:"Bugatti Chiron Super Sport 300+", year:2019, class:"petrol", rarity:"legendary", price:500000, body:0x112244, interior:0x111111, stats:{ topSpeed:490, accel:2.4, handling:8, weight:1995 } },
+  { id:"rimac", name:"Rimac Nevera", year:2021, class:"electric", rarity:"legendary", price:300000, body:0x00aaff, interior:0x111111, stats:{ topSpeed:412, accel:1.9, handling:9, weight:2150 } },
+  { id:"pininfarina", name:"Pininfarina Battista", year:2022, class:"electric", rarity:"legendary", price:350000, body:0xdddddd, interior:0x111111, stats:{ topSpeed:350, accel:1.8, handling:9, weight:2063 } },
+  { id:"lotus_evija", name:"Lotus Evija", year:2022, class:"electric", rarity:"legendary", price:380000, body:0x228822, interior:0x111111, stats:{ topSpeed:340, accel:2.0, handling:10, weight:1680 } },
+  { id:"aspark_owl", name:"Aspark Owl", year:2020, class:"electric", rarity:"legendary", price:420000, body:0x222222, interior:0x111111, stats:{ topSpeed:413, accel:1.7, handling:8, weight:1900 } },
+  { id:"deus_vayanne", name:"Deus Vayanne", year:2023, class:"electric", rarity:"legendary", price:450000, body:0xaaaaaa, interior:0x111111, stats:{ topSpeed:380, accel:1.9, handling:9, weight:2000 } },
+  { id:"czinger", name:"Czinger 21C", year:2021, class:"petrol", rarity:"legendary", price:480000, body:0x111111, interior:0x111111, stats:{ topSpeed:400, accel:1.9, handling:9, weight:1250 } },
+  { id:"mcmurtry", name:"McMurtry Spéirling", year:2022, class:"electric", rarity:"legendary", price:550000, body:0xffffff, interior:0x111111, stats:{ topSpeed:300, accel:1.5, handling:10, weight:1000 } },
+];
+
+const RARITY_CHANCES_BASIC = { common:0.35, rare:0.25, epic:0.20, legendary:0.05, junk:0.15 };
+const RARITY_CHANCES_PREMIUM = { common:0, rare:0.25, epic:0.50, legendary:0.25, junk:0 };
+const RARITY_LABEL   = { common:"ОБЫЧНАЯ", rare:"РЕДКАЯ", epic:"ЭПИЧЕСКАЯ", legendary:"ЛЕГЕНДАРНАЯ", junk:"МУСОР" };
+const RARITY_COLOR   = { common:"#888888", rare:"#4a90e2", epic:"#9b59b6", legendary:"#f1c40f", junk:"#b87333" };
+const RARITY_POINTS  = { common:10, rare:50, epic:500, legendary:1000, junk:1 };
+const CLASS_LABEL    = { petrol:"БЕНЗИН", electric:"ЭЛЕКТРО", diesel:"ДИЗЕЛЬ" };
+const CASE_1_PRICE = 5000;
+const CASE_2_PRICE = 45000;
+const PROMO_CODES = { "GOLDEN_CAR": "premium_case" };
+
+const ACHIEVEMENTS = [
+  { id: "dealership", name: "Авто-салон!", desc: "Получить 15 машин в инвентарь одновременно.", icon: "🏢", target: 15, pointsReward: 5000, moneyReward: 0 },
+  { id: "millionaire", name: "Миллионер", desc: "Заработать больше 1 500 000.", icon: "💰", target: 1500001, pointsReward: 25000, moneyReward: 0 },
+  { id: "freeloader", name: "Мистр халявщик!", desc: "Активируй промокод.", icon: "🎁", target: 1, pointsReward: 5000, moneyReward: 0 },
+  { id: "treehater", name: "Ненавистник природы", desc: "Сломайте 5 деревьев.", icon: "🌲", target: 5, pointsReward: 5000, moneyReward: 15000 }
+];
+
+/* ========================================================
+   СОХРАНЕНИЕ С ХЕШИРОВАНИЕМ
+======================================================== */
+let player = { 
+  money: 10000, points: 0, garage: [], selected: null,
+  usedPromos: [], unlockedAch: [], claimedAch: [], treesBroken: 0, _hash: ""
+};
+
+function generateSaveData() {
+  const dataToHash = JSON.stringify({ 
+    m: player.money, p: player.points, g: player.garage, 
+    a: player.unlockedAch, c: player.claimedAch, t: player.treesBroken 
+  });
+  player._hash = simpleHash(dataToHash);
+  return JSON.stringify(player);
+}
+
+function saveGame() { localStorage.setItem("carCollectorSave", generateSaveData()); }
+
+function loadGame() {
+  try { 
+    const s = localStorage.getItem("carCollectorSave"); 
+    if (!s) return;
+    
+    const saved = JSON.parse(s);
+    if (!saved) return;
+
+    if (saved._hash) {
+      const dataToCheck = JSON.stringify({ 
+        m: saved.money, p: saved.points, g: saved.garage, 
+        a: saved.unlockedAch, c: saved.claimedAch, t: saved.treesBroken 
+      });
+      const expectedHash = simpleHash(dataToCheck);
+      
+      if (saved._hash !== expectedHash) {
+        console.warn("ЧИТ!");
+        setTimeout(() => showToast("⚠️ Сохранение повреждено. Прогресс сброшен."), 100);
+        localStorage.removeItem("carCollectorSave");
+        return;
+      }
+      player = saved;
+    } else {
+      player = { ...player, ...saved };
+      if (!player.claimedAch) player.claimedAch = [];
+      if (!player.usedPromos) player.usedPromos = [];
+      if (!player.unlockedAch) player.unlockedAch = [];
+      if (player.treesBroken === undefined) player.treesBroken = 0;
+      saveGame();
+    }
+
+  } catch(e) {}
+  
+  // ФИКС СТАРТОВОЙ МАШИНЫ (выдается всегда, если пусто)
+  if (!player.garage || player.garage.length === 0) { 
+    // Ищем самый дешёвый ВАЗ (или любую самую дешёвую машину, если ВАЗов нет)
+    const vazCars = CARS.filter(c => c.id.startsWith("vaz"));
+    let starterCar;
+    
+    if (vazCars.length > 0) {
+      starterCar = vazCars.reduce((cheapest, car) => 
+        car.price < cheapest.price ? car : cheapest
+      );
+    } else {
+      starterCar = CARS.reduce((cheapest, car) => 
+        car.price < cheapest.price ? car : cheapest
+      );
+    }
+    
+    player.garage = [starterCar.id]; 
+    player.selected = 0; 
+    // Если денег меньше 10000 — выдаём стартовый капитал
+    if (player.money < 10000) player.money = 10000;
+    saveGame();
+    console.log("Выдана стартовая машина:", starterCar.name, "и", player.money, "P");
+  }
+  if (player.points === undefined) player.points = 0;
+  if (player.selected === null || player.selected >= player.garage.length) player.selected = 0;
+  if (!player.claimedAch) player.claimedAch = [];
+}
+loadGame(); 
+if (!localStorage.getItem("carCollectorSave")) saveGame();
+
+function getCar(id) { return CARS.find(c => c.id === id); }
+function fmt(n){ return n.toLocaleString("ru-RU"); }
+
+/* ========================================================
+   THREE.JS
+======================================================== */
+const container = document.getElementById("game");
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x111111);
+scene.fog = new THREE.Fog(0x111111, 80, 400);
+const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.1, 1000);
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = false;
+container.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xaaaaaa, 0x333333, 1.2));
+scene.add(new THREE.AmbientLight(0xffffff, 0.4));
+
+const groundGeo = new THREE.PlaneGeometry(2000, 2000);
+const groundMat = new THREE.MeshStandardMaterial({ color:0x1a1a1a, roughness:1 });
+const ground = new THREE.Mesh(groundGeo, groundMat);
+ground.rotation.x = -Math.PI/2; scene.add(ground);
+
+/* ========================================================
+   МИНИ-КАРТА
+======================================================== */
+const mapCanvas = document.getElementById("map-canvas");
+const mapCtx = mapCanvas.getContext("2d");
+
+/* ========================================================
+   ОПТИМИЗИРОВАННАЯ ГЕНЕРАЦИЯ (БЕСКОНЕЧНАЯ)
+======================================================== */
+let buildings = [];
+let trees = [];
+const chunkSize = 150;
+const loadedChunks = new Set();
+let lastCX = 0, lastCZ = 0;
+
+const roadMat = new THREE.MeshStandardMaterial({ color:0x2a2a2a, roughness:0.9 });
+const lineMat = new THREE.MeshBasicMaterial({ color:0x555555 });
+const wallColors = [0x8b4513, 0x555555, 0x4a6b4a, 0x6b4a4a, 0x5a5a7a]; 
+const windowMat = new THREE.MeshBasicMaterial({ color:0xffffaa });
+const darkWindowMat = new THREE.MeshBasicMaterial({ color:0x222222 });
+const grassMat = new THREE.MeshStandardMaterial({ color:0x2e5e2e });
+const treeTrunkMat = new THREE.MeshStandardMaterial({ color:0x5a3a1a });
+const treeLeafMat = new THREE.MeshStandardMaterial({ color:0x3a6e3a });
+
+const winterGroundMat = new THREE.MeshStandardMaterial({ color:0xdddddd, roughness:1 });
+const winterRoofMat = new THREE.MeshStandardMaterial({ color:0xeeeeee });
+
+function generateChunk(cx, cz) {
+  const key = `${cx},${cz}`;
+  if (loadedChunks.has(key)) return;
+  loadedChunks.add(key);
+
+  const baseX = cx * chunkSize;
+  const baseZ = cz * chunkSize;
+
+  const road = new THREE.Mesh(new THREE.BoxGeometry(12, 0.05, chunkSize), roadMat);
+  road.position.set(baseX, 0.02, baseZ + chunkSize/2); scene.add(road);
+  
+  for (let z = 0; z < chunkSize; z += 30) {
+    const line = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.06, 4), lineMat);
+    line.position.set(baseX, 0.06, baseZ + z); scene.add(line);
+  }
+
+  for(let i=0; i<4; i++) {
+    let bx, bz, bw, bd, validPlacement = false;
+    let attempts = 0;
+    
+    while (!validPlacement && attempts < 10) {
+      bw = 10 + Math.random()*15;
+      const bh = 10 + Math.random()*30;
+      bd = 10 + Math.random()*15;
+      bx = baseX + (Math.random() > 0.5 ? 1 : -1) * (15 + Math.random()*40);
+      bz = baseZ + Math.random() * chunkSize;
+      
+      validPlacement = true;
+      for (let b of buildings) {
+        if (Math.abs(bx - b.x) < (bw/2 + b.halfW) && Math.abs(bz - b.z) < (bd/2 + b.halfD)) {
+          validPlacement = false;
+          break;
+        }
+      }
+      attempts++;
+    }
+
+    const type = Math.random();
+    
+    if (type < 0.6) {
+      const bh = 10 + Math.random()*30;
+      
+      const wallColor = wallColors[Math.floor(Math.random()*wallColors.length)];
+      const wallMat = new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.8 });
+      const building = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), wallMat);
+      building.position.set(bx, bh/2, bz); scene.add(building);
+
+      const isWinter = Math.random() > 0.5;
+      const roofMat = isWinter ? winterRoofMat : new THREE.MeshStandardMaterial({ color: 0x331111 });
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.5, 0.5, bd + 0.5), roofMat);
+      roof.position.set(bx, bh + 0.25, bz); scene.add(roof);
+
+      const doorMat = new THREE.MeshStandardMaterial({ color: 0x3a1a0a });
+      const door = new THREE.Mesh(new THREE.BoxGeometry(2, 3, 0.2), doorMat);
+      door.position.set(bx, 1.5, bz + bd/2 + 0.1); scene.add(door);
+
+      // ОКНА ВСЕГДА
+      const floors = Math.floor(bh / 4);
+      const windowsPerFloor = Math.floor(bw / 3);
+      const winMeshes = [];
+      for (let f = 1; f < floors; f++) {
+        for (let w = 0; w < windowsPerFloor; w++) {
+          const wx = bx - (bw/2) + 1.5 + (w * 3);
+          const wy = f * 4;
+          const mat = Math.random() > 0.3 ? windowMat : darkWindowMat;
+          const winFront = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.5), mat);
+          winFront.position.set(wx, wy, bz + bd/2 + 0.01); scene.add(winFront); winMeshes.push(winFront);
+          const winBack = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.5), mat);
+          winBack.position.set(wx, wy, bz - bd/2 - 0.01); winBack.rotation.y = Math.PI; scene.add(winBack); winMeshes.push(winBack);
+        }
+      }
+      // СОХРАНЯЕМ ВСЕ МЕШИ ДЛЯ УДАЛЕНИЯ
+      buildings.push({ x: bx, z: bz, halfW: bw/2 + 1.0, halfD: bd/2 + 1.0, meshes: [building, roof, door, ...winMeshes] });
+
+    } else if (type < 0.8) {
+      if (!validPlacement) continue;
+      for (let t = 0; t < 2; t++) {
+        const tx = bx + (Math.random() - 0.5) * 10;
+        const tz = bz + (Math.random() - 0.5) * 10;
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 3), treeTrunkMat);
+        trunk.position.set(tx, 1.5, tz); scene.add(trunk);
+        const leaves = new THREE.Mesh(new THREE.ConeGeometry(1.5, 3, 6), treeLeafMat);
+        leaves.position.set(tx, 4, tz); scene.add(leaves);
+        trees.push({ x: tx, z: tz, trunk: trunk, leaves: leaves, broken: false });
+      }
+    } else {
+      if (!validPlacement) continue;
+      const size = 15 + Math.random()*10;
+      const grass = new THREE.Mesh(new THREE.BoxGeometry(size, 0.1, size), grassMat);
+      grass.position.set(bx, 0.05, bz); scene.add(grass);
+    }
+  }
+}
+
+function unloadChunk(cx, cz) {
+  const key = `${cx},${cz}`;
+  if (!loadedChunks.has(key)) return;
+  loadedChunks.delete(key);
+  
+  buildings = buildings.filter(b => {
+    if (b.x >= cx*chunkSize && b.x < (cx+1)*chunkSize && 
+        b.z >= cz*chunkSize && b.z < (cz+1)*chunkSize) {
+      b.meshes.forEach(m => scene.remove(m));
+      return false;
+    }
+    return true;
+  });
+
+  trees = trees.filter(t => {
+    if (t.x >= cx*chunkSize && t.x < (cx+1)*chunkSize && 
+        t.z >= cz*chunkSize && t.z < (cz+1)*chunkSize) {
+      if (!t.broken) {
+        scene.remove(t.trunk);
+        scene.remove(t.leaves);
+      }
+      return false;
+    }
+    return true;
+  });
+}
+
+function updateChunks(carX, carZ) {
+  const currentCX = Math.floor(carX / chunkSize);
+  const currentCZ = Math.floor(carZ / chunkSize);
+  
+  if (currentCX === lastCX && currentCZ === lastCZ) return;
+  lastCX = currentCX; lastCZ = currentCZ;
+
+  for (let dx = -3; dx <= 3; dx++) {
+    for (let dz = -3; dz <= 3; dz++) {
+      if (Math.abs(dx) > 2 || Math.abs(dz) > 2) {
+        unloadChunk(currentCX + dx, currentCZ + dz);
+      }
+    }
+  }
+
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dz = -1; dz <= 1; dz++) {
+      generateChunk(currentCX + dx, currentCZ + dz);
+    }
+  }
+
+  setTimeout(() => {
+    for (let dx = -2; dx <= 2; dx++) {
+      for (let dz = -2; dz <= 2; dz++) {
+        if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) continue;
+        generateChunk(currentCX + dx, currentCZ + dz);
+      }
+    }
+  }, 100);
+}
+
+// Асинхронная предзагрузка (не блокирует поток)
+function preloadChunks() {
+  const coords = [];
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dz = -1; dz <= 1; dz++) {
+      coords.push({ dx, dz });
+    }
+  }
+
+  function loadNext(index) {
+    if (index >= coords.length) {
+      const loadingScreen = document.getElementById("loading-screen");
+      loadingScreen.classList.add("hidden");
+      showScreen("screen-menu");
+      renderStatsAndAch();
+      return;
+    }
+
+    const { dx, dz } = coords[index];
+    generateChunk(dx, dz);
+    
+    // Обновляем текст загрузки
+    const loadingText = document.getElementById("loading-text");
+    if (loadingText) {
+      loadingText.textContent = `Генерация города... ${Math.round((index / coords.length) * 100)}%`;
+    }
+
+    // Загружаем следующий чанк через 50мс (не блокируем поток)
+    setTimeout(() => loadNext(index + 1), 50);
+  }
+
+  loadNext(0);
+}
+
+/* ========================================================
+   КУЗОВ И САЛОН
+======================================================== */
+const carGroup = new THREE.Group(); scene.add(carGroup);
+let steeringWheel, gearStick;
+let carMeshParts = [];
+let radioMesh = null;
+
+function buildCar(car) {
+  while (carGroup.children.length) { carGroup.remove(carGroup.children[0]); }
+  carMeshParts = [];
+  radioMesh = null;
+
+  const intColor = car.interior; 
+  const dashColor = new THREE.Color(intColor).multiplyScalar(0.5).getHex();
+  const bodyColor = car.body; 
+  
+  const matBody = new THREE.MeshStandardMaterial({ color: bodyColor, roughness:0.3, metalness:0.6 });
+  const matDash = new THREE.MeshStandardMaterial({ color: dashColor, roughness:0.8 });
+  const matPlastic = new THREE.MeshStandardMaterial({ color: intColor, roughness:0.6 });
+  const matMetal = new THREE.MeshStandardMaterial({ color: 0x555555, metalness:0.8, roughness:0.3 });
+
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.05, 1.4), matBody);
+  hood.position.set(0, 0.95, -1.8); hood.rotation.x = -0.05; carGroup.add(hood); carMeshParts.push(hood);
+
+  const fenderL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.4, 1.8), matBody);
+  fenderL.position.set(-0.85, 0.75, -1.2); carGroup.add(fenderL); carMeshParts.push(fenderL);
+  const fenderR = fenderL.clone(); fenderR.position.x = 0.85; carGroup.add(fenderR); carMeshParts.push(fenderR);
+
+  const rear = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.5, 1.2), matBody);
+  rear.position.set(0, 0.7, 1.2); carGroup.add(rear); carMeshParts.push(rear);
+
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.05, 1.4), matBody);
+  roof.position.set(0, 1.5, 0); carGroup.add(roof); carMeshParts.push(roof);
+
+  const dashGroup = new THREE.Group();
+  const dashMain = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.4, 0.5), matDash);
+  dashMain.position.set(0, 0.95, -0.8); dashGroup.add(dashMain);
+  const clusterHood = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.2, 0.3), matDash);
+  clusterHood.position.set(-0.4, 1.12, -0.85); clusterHood.rotation.x = -0.2; dashGroup.add(clusterHood);
+  const clusterPlate = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.2, 0.02), new THREE.MeshBasicMaterial({color:0x050505}));
+  clusterPlate.position.set(-0.4, 1.05, -0.72); clusterPlate.rotation.x = -0.2; dashGroup.add(clusterPlate);
+
+  steeringWheel = new THREE.Group();
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.025, 12, 32), matPlastic); steeringWheel.add(rim);
+  const spokeL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.02), matPlastic); spokeL.position.set(-0.09, 0, 0); steeringWheel.add(spokeL);
+  const spokeR = spokeL.clone(); spokeR.position.x = 0.09; steeringWheel.add(spokeR);
+  const spokeB = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.02), matPlastic); spokeB.position.set(0, -0.09, 0); steeringWheel.add(spokeB);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.04, 16), matPlastic); hub.rotation.x = Math.PI/2; steeringWheel.add(hub);
+  steeringWheel.position.set(-0.4, 1.0, -0.55); steeringWheel.rotation.x = -0.3; dashGroup.add(steeringWheel);
+
+  const centerConsole = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.5, 0.3), matDash);
+  centerConsole.position.set(0.2, 0.8, -0.6); dashGroup.add(centerConsole);
+  
+  radioMesh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.15, 0.05), matMetal);
+  radioMesh.position.set(0.2, 0.85, -0.45);
+  radioMesh.userData.isRadio = true;
+  radioMesh.material.emissive = new THREE.Color(0x000000);
+  dashGroup.add(radioMesh);
+  
+  carGroup.add(dashGroup);
+
+  const gearBase = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.1, 0.2), matDash);
+  gearBase.position.set(0.2, 0.55, -0.2); carGroup.add(gearBase);
+  gearStick = new THREE.Group();
+  const stickRod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.25, 8), matMetal); stickRod.position.y = 0.125; gearStick.add(stickRod);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 12), matPlastic); knob.position.y = 0.25; gearStick.add(knob);
+  gearStick.position.set(0.2, 0.6, -0.2); gearStick.rotation.x = 0.2; carGroup.add(gearStick);
+
+  const doorMat = new THREE.MeshStandardMaterial({color: dashColor, roughness:0.9, side:THREE.DoubleSide});
+  const leftDoor = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.8), doorMat);
+  leftDoor.position.set(-0.8, 0.7, 0); leftDoor.rotation.y = Math.PI/2; carGroup.add(leftDoor);
+  const rightDoor = leftDoor.clone(); rightDoor.position.x = 0.8; rightDoor.rotation.y = -Math.PI/2; carGroup.add(rightDoor);
+
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0x88ccff, transparent: true, opacity: 0.15, roughness: 0.1, side: THREE.DoubleSide
+  });
+  const windshield = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.8), glassMat);
+  windshield.position.set(0, 1.25, -0.9); windshield.rotation.x = -0.4; carGroup.add(windshield);
+
+  const sideGlassL = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.5), glassMat);
+  sideGlassL.position.set(-0.8, 1.2, 0); sideGlassL.rotation.y = Math.PI/2; carGroup.add(sideGlassL);
+  const sideGlassR = sideGlassL.clone(); sideGlassR.position.x = 0.8; sideGlassR.rotation.y = -Math.PI/2; carGroup.add(sideGlassR);
+
+  const pillarMat = new THREE.MeshStandardMaterial({color: bodyColor});
+  const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.8, 0.05), pillarMat);
+  pillarL.position.set(-0.75, 1.1, -0.85); pillarL.rotation.z = -0.2; carGroup.add(pillarL);
+  const pillarR = pillarL.clone(); pillarR.position.x = 0.75; pillarR.rotation.z = 0.2; carGroup.add(pillarR);
+
+  const pedalMat = new THREE.MeshStandardMaterial({color:0x333333, metalness:0.5});
+  const gasPedal = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.15, 0.02), pedalMat);
+  gasPedal.position.set(0.15, 0.3, -0.3); gasPedal.rotation.x = 0.4; carGroup.add(gasPedal);
+  const brakePedal = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.02), pedalMat);
+  brakePedal.position.set(0, 0.35, -0.35); brakePedal.rotation.x = 0.4; carGroup.add(brakePedal);
+}
+
+/* ========================================================
+   RAYCASTER
+======================================================== */
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+
+function onCanvasClick(event) {
+  if (!gameActive) return;
+  let clientX, clientY;
+  if (event.touches) { clientX = event.touches[0].clientX; clientY = event.touches[0].clientY; }
+  else { clientX = event.clientX; clientY = event.clientY; }
+  mouse.x = (clientX / window.innerWidth) * 2 - 1;
+  mouse.y = -(clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(mouse, camera);
+  const intersects = raycaster.intersectObjects(carGroup.children, true);
+  for (let hit of intersects) {
+    if (hit.object.userData.isRadio) { toggleRadio(); break; }
+  }
+}
+renderer.domElement.addEventListener('click', onCanvasClick);
+renderer.domElement.addEventListener('touchstart', (e) => { e.preventDefault(); onCanvasClick(e); }, {passive: false});
+
+/* ========================================================
+   ДВИЖЕНИЕ, УПРАВЛЕНИЕ, КОЛЛИЗИИ
+======================================================== */
+const controls = { forward:false, brake:false, left:false, right:false, handbrake:false, blinkerL:false, blinkerR:false };
+let velocity = 0, gear = 1, steerAngle = 0, carHeading = 0;
+let speedDebuffTimer = 0;
+let carDamage = 0;
+let isCrashed = false;
+let collisionCooldown = 0;
+let treeCooldown = 0;
+
+const GEAR_RATIOS = { 0:-3.5, 1:3.5, 2:2.2, 3:1.5, 4:1.1, 5:0.85 };
+function gearLabel(g){ return g===0 ? "R" : (g===1 && velocity===0 ? "N" : String(g)); }
+
+function bindHold(id, key, onDown, onUp) {
+  const el = document.getElementById(id);
+  const down = e => { e.preventDefault(); controls[key]=true; el.classList.add("active"); onDown?.(); };
+  const up   = e => { e.preventDefault(); controls[key]=false; el.classList.remove("active"); onUp?.(); };
+  el.addEventListener("touchstart", down, {passive:false});
+  el.addEventListener("touchend", up, {passive:false});
+  el.addEventListener("touchcancel", up, {passive:false});
+  el.addEventListener("mousedown", down);
+  el.addEventListener("mouseup", up);
+  el.addEventListener("mouseleave", up);
+}
+bindHold("btn-gas","forward"); bindHold("btn-brake","brake");
+bindHold("btn-left","left"); bindHold("btn-right","right"); bindHold("btn-hand","handbrake");
+bindHold("btn-up","_gup", ()=>gearUp()); bindHold("btn-down","_gdown", ()=>gearDown());
+document.getElementById("btn-blinkL").addEventListener("click", ()=>toggleBlinker("L"));
+document.getElementById("btn-blinkR").addEventListener("click", ()=>toggleBlinker("R"));
+
+function gearUp(){ if (gear < 5) { gear++; if(velocity<-0.5) velocity=0; } }
+function gearDown(){ if (gear > 0) gear--; if (gear === 0 && velocity > 0.5) gear = 1; }
+function toggleBlinker(side){
+  if (side==="L"){ controls.blinkerL = !controls.blinkerL; if(controls.blinkerL) controls.blinkerR=false; }
+  else { controls.blinkerR = !controls.blinkerR; if(controls.blinkerR) controls.blinkerL=false; }
+  document.getElementById("blinkerL").classList.toggle("blink-on", controls.blinkerL);
+  document.getElementById("blinkerR").classList.toggle("blink-on", controls.blinkerR);
+}
+
+addEventListener("keydown", e => {
+  if (e.repeat) return;
+  switch(e.key.toLowerCase()){
+    case "w": case "arrowup": controls.forward=true; break;
+    case "s": case "arrowdown": controls.brake=true; break;
+    case "a": case "arrowleft": controls.left=true; break;
+    case "d": case "arrowright": controls.right=true; break;
+    case " ": controls.handbrake=true; break;
+    case "q": toggleBlinker("L"); break;
+    case "e": toggleBlinker("R"); break;
+    case "shift": gearUp(); break;
+    case "control": gearDown(); break;
+  }
+});
+addEventListener("keyup", e => {
+  switch(e.key.toLowerCase()){
+    case "w": case "arrowup": controls.forward=false; break;
+    case "s": case "arrowdown": controls.brake=false; break;
+    case "a": case "arrowleft": controls.left=false; break;
+    case "d": case "arrowright": controls.right=false; break;
+    case " ": controls.handbrake=false; break;
+  }
+});
+
+let currentCar = null, gameActive = false;
+function applyCar(id){
+  currentCar = getCar(id);
+  buildCar(currentCar);
+  carGroup.position.set(0,0,0); carHeading = 0; carGroup.rotation.y = 0; velocity = 0; gear = 1;
+  carDamage = 0; isCrashed = false; speedDebuffTimer = 0; collisionCooldown = 0; treeCooldown = 0;
+  carMeshParts.forEach(m => {
+    if (m.material) {
+      m.material.color.setHex(currentCar.body);
+      m.material.emissive.setHex(0x000000);
+    }
+  });
+}
+
+function checkCollisions(dt) {
+  if (isCrashed) return;
+  
+  if (collisionCooldown > 0) { 
+    collisionCooldown -= dt; 
+    return; 
+  }
+
+  if (treeCooldown > 0) {
+    treeCooldown -= dt;
+  }
+
+  const carX = carGroup.position.x;
+  const carZ = carGroup.position.z;
+  const carHalfW = 1.2;
+  const carHalfD = 2.5;
+
+  for (const b of buildings) {
+    if (Math.abs(carX - b.x) < (carHalfW + b.halfW) && 
+        Math.abs(carZ - b.z) < (carHalfD + b.halfD)) {
+      
+      const impactSpeed = Math.abs(velocity) * 3.6;
+      carGroup.position.x += Math.sin(carHeading) * 2;
+      carGroup.position.z += Math.cos(carHeading) * 2;
+      
+      if (impactSpeed >= 200) {
+        triggerExplosion();
+      } else if (impactSpeed > 120) {
+        carDamage += 25;
+        speedDebuffTimer = 4.0;
+        velocity = -velocity * 0.2;
+        flashCrash("УРОН");
+        playCrashSound();
+        if (carDamage >= 100) triggerExplosion();
+      } else if (impactSpeed > 50) {
+        speedDebuffTimer = 3.0;
+        velocity = -velocity * 0.3;
+        flashCrash("ЗАМЕДЛЕНИЕ");
+        playCrashSound();
+      } else {
+        velocity = 0;
+        flashCrash("УДАР");
+        playCrashSound();
+      }
+      collisionCooldown = 1.0;
+      return;
+    }
+  }
+
+  if (treeCooldown <= 0) {
+    for (let i = trees.length - 1; i >= 0; i--) {
+      const t = trees[i];
+      if (t.broken) continue;
+      
+      if (Math.abs(carX - t.x) < (carHalfW + 1.0) && 
+          Math.abs(carZ - t.z) < (carHalfD + 1.0)) {
+        
+        t.broken = true;
+        scene.remove(t.trunk);
+        scene.remove(t.leaves);
+        
+        player.money += 500;
+        player.points += 1;
+        player.treesBroken = (player.treesBroken || 0) + 1;
+        
+        showFloatingText("+500 P");
+        playTreeBreakSound();
+        animateTreeBreak(t.x, t.z); // Анимация
+        
+        saveGame();
+        updateUI();
+        checkAchievements();
+        
+        treeCooldown = 0.2;
+        break;
+      }
+    }
+  }
+}
+
+function animateTreeBreak(x, z) {
+  // Создаем частицы-листья (желтые кубики)
+  for (let i = 0; i < 10; i++) {
+    const particle = new THREE.Mesh(
+      new THREE.BoxGeometry(0.2, 0.2, 0.2),
+      new THREE.MeshBasicMaterial({ color: 0xffaa00 })
+    );
+    particle.position.set(x + (Math.random()-0.5)*2, 2 + Math.random()*2, z + (Math.random()-0.5)*2);
+    scene.add(particle);
+    
+    // Анимация падения
+    const startTime = performance.now();
+    const startY = particle.position.y;
+    const startX = particle.position.x;
+    const startZ = particle.position.z;
+    
+    function fall() {
+      const now = performance.now();
+      const elapsed = (now - startTime) / 1000;
+      if (elapsed > 1.5) {
+        scene.remove(particle);
+        return;
+      }
+      
+      particle.position.y = startY - elapsed * 5;
+      particle.position.x = startX + (Math.random()-0.5)*0.1;
+      particle.position.z = startZ + (Math.random()-0.5)*0.1;
+      particle.rotation.x += 0.1;
+      particle.rotation.y += 0.1;
+      
+      requestAnimationFrame(fall);
+    }
+    fall();
+  }
+}
+
+function showFloatingText(text) {
+  const el = document.getElementById("floating-text");
+  el.textContent = text;
+  el.style.opacity = "1";
+  el.style.transform = "translate(-50%, -50%) scale(1.5)";
+  el.style.left = "50%";
+  el.style.top = "40%";
+  
+  setTimeout(() => {
+    el.style.opacity = "0";
+    el.style.transform = "translate(-50%, -100%) scale(1)";
+  }, 800);
+}
+
+function flashCrash(text) {
+  const overlay = document.getElementById("crashOverlay");
+  const txt = document.getElementById("crashText");
+  txt.textContent = text;
+  overlay.classList.add("show");
+  if (!isCrashed) {
+    setTimeout(() => { if (!isCrashed) overlay.classList.remove("show"); }, 500);
+  }
+}
+
+function triggerExplosion() {
+  isCrashed = true;
+  velocity = 0;
+  carDamage = 100;
+  carMeshParts.forEach(m => {
+    if (m.material) {
+      m.material.color.setHex(0x111111);
+      m.material.emissive.setHex(0x330000);
+    }
+  });
+  flashCrash("ВЗРЫВ");
+  playCrashSound();
+  document.getElementById("crashOverlay").classList.add("show");
+}
+
+function updateCar(dt){
+  if (!currentCar) return;
+  if (isCrashed) { velocity = 0; document.getElementById("speedVal").textContent = "0"; return; }
+  
+  if (speedDebuffTimer > 0) { 
+    speedDebuffTimer -= dt; 
+    velocity *= Math.pow(0.5, dt); 
+  }
+
+  const s = currentCar.stats;
+  const maxSpeed = s.topSpeed / 3.6;
+  const accelBase = (100 / s.accel) / 3.6;
+
+  if (controls.forward) {
+    const ratio = GEAR_RATIOS[gear] || 1;
+    let power = accelBase * Math.abs(ratio) * 0.6;
+    const gearTop = maxSpeed * (Math.abs(ratio)/3.5);
+    if (speedDebuffTimer > 0) power *= 0.5; 
+    if (velocity < gearTop) velocity += power * dt;
+  }
+  if (controls.brake) {
+    if (velocity > 0.1) velocity -= 14 * dt;
+    else if (velocity > -maxSpeed*0.35) velocity -= 3 * dt;
+  }
+  if (!controls.forward && !controls.brake) velocity *= Math.pow(0.4, dt);
+  if (controls.handbrake) velocity *= Math.pow(0.02, dt);
+  if (gear===0 && velocity>2) velocity = 2;
+
+  velocity = Math.max(-maxSpeed*0.4, Math.min(maxSpeed, velocity));
+  const speedFactor = Math.min(1, Math.abs(velocity)/15);
+  const targetSteer = (controls.left?1:0) + (controls.right?-1:0);
+  steerAngle += (targetSteer - steerAngle) * Math.min(1, dt*8);
+  const turnRate = (s.handling/10) * 1.8 * steerAngle * speedFactor;
+  if (Math.abs(velocity) > 0.3) carHeading += turnRate * dt * (velocity>=0?1:-1);
+  carGroup.rotation.y = carHeading;
+  
+  carGroup.position.x -= Math.sin(carHeading) * velocity * dt;
+  carGroup.position.z -= Math.cos(carHeading) * velocity * dt;
+  
+  updateChunks(carGroup.position.x, carGroup.position.z);
+  checkCollisions(dt);
+  
+  updateEngineSound(velocity, maxSpeed, gear);
+
+  if (steeringWheel) steeringWheel.rotation.z = steerAngle * 2.5;
+  if (gearStick) gearStick.rotation.z = (gear-3)*0.1;
+  document.getElementById("speedVal").textContent = Math.round(Math.abs(velocity)*3.6);
+  document.getElementById("gearBox").textContent = gearLabel(gear);
+}
+
+function drawMap() {
+  mapCtx.clearRect(0, 0, 100, 100);
+  mapCtx.fillStyle = "rgba(0,0,0,0.5)";
+  mapCtx.beginPath();
+  mapCtx.arc(50, 50, 50, 0, Math.PI*2);
+  mapCtx.fill();
+
+  mapCtx.fillStyle = "#555";
+  buildings.forEach(b => {
+    const dx = (b.x - carGroup.position.x) * 0.4 + 50;
+    const dz = (b.z - carGroup.position.z) * 0.4 + 50;
+    if (dx > 0 && dx < 100 && dz > 0 && dz < 100) {
+      mapCtx.fillRect(dx - 2, dz - 2, 4, 4);
+    }
+  });
+
+  mapCtx.fillStyle = "#3a6e3a";
+  trees.forEach(t => {
+    if (t.broken) return;
+    const dx = (t.x - carGroup.position.x) * 0.4 + 50;
+    const dz = (t.z - carGroup.position.z) * 0.4 + 50;
+    if (dx > 0 && dx < 100 && dz > 0 && dz < 100) {
+      mapCtx.fillRect(dx - 1, dz - 1, 2, 2);
+    }
+  });
+
+  mapCtx.fillStyle = "#f1c40f";
+  mapCtx.beginPath();
+  mapCtx.arc(50, 50, 4, 0, Math.PI*2);
+  mapCtx.fill();
+}
+
+let last = performance.now();
+function loop(now){
+  const dt = Math.min(0.05, (now-last)/1000); last = now;
+  if (gameActive) {
+    updateCar(dt);
+    const eyePos = new THREE.Vector3(-0.4, 1.15, 0.1); 
+    const worldEye = eyePos.clone().applyMatrix4(carGroup.matrixWorld);
+    camera.position.copy(worldEye);
+    const lookAtPos = new THREE.Vector3(-0.4, 1.0, -10).applyMatrix4(carGroup.matrixWorld);
+    camera.lookAt(lookAtPos);
+    
+    drawMap();
+  }
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ========================================================
+   UI
+======================================================== */
+function showScreen(id){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("show"));
+  if (id) document.getElementById(id).classList.add("show");
+}
+
+function updateUI(){
+  const moneyTxt = fmt(player.money) + " P";
+  const pointsTxt = "★ " + fmt(player.points);
+  document.getElementById("moneyHud").textContent = moneyTxt;
+  document.getElementById("menuMoney").textContent = moneyTxt;
+  document.getElementById("garageMoney").textContent = moneyTxt;
+  document.getElementById("casesMoney").textContent = moneyTxt;
+  document.getElementById("pointsHud").textContent = pointsTxt;
+  document.getElementById("menuPoints").textContent = pointsTxt;
+  document.getElementById("garagePoints").textContent = pointsTxt;
+  document.getElementById("casesPoints").textContent = pointsTxt;
+
+  checkAchievements();
+}
+updateUI();
+
+function checkAchievements() {
+  let changed = false;
+
+  if (player.garage.length >= 15 && !player.unlockedAch.includes("dealership")) {
+    player.unlockedAch.push("dealership");
+    changed = true;
+    setTimeout(() => showToast("Ачивка выполнена: Авто-салон! Заберите награду."), 500);
+  }
+
+  if (player.money > 1500000 && !player.unlockedAch.includes("millionaire")) {
+    player.unlockedAch.push("millionaire");
+    changed = true;
+    setTimeout(() => showToast("Ачивка выполнена: Миллионер! Заберите награду."), 500);
+  }
+
+  if (player.usedPromos.length > 0 && !player.unlockedAch.includes("freeloader")) {
+    player.unlockedAch.push("freeloader");
+    changed = true;
+    setTimeout(() => showToast("Ачивка выполнена: Мистр халявщик! Заберите награду."), 500);
+  }
+
+  if (player.treesBroken >= 5 && !player.unlockedAch.includes("treehater")) {
+    player.unlockedAch.push("treehater");
+    changed = true;
+    setTimeout(() => showToast("Ачивка выполнена: Ненавистник природы! Заберите награду."), 500);
+  }
+
+  if (changed) saveGame();
+  renderStatsAndAch();
+}
+
+function claimReward(achId) {
+  const ach = ACHIEVEMENTS.find(a => a.id === achId);
+  if (!ach || player.claimedAch.includes(achId)) return;
+  
+  player.points += ach.pointsReward;
+  player.money += ach.moneyReward;
+  player.claimedAch.push(achId);
+  
+  if (achId === "treehater") {
+    openCase("basic", true);
+  }
+  
+  saveGame();
+  updateUI();
+  renderStatsAndAch();
+  showToast(`Награда получена! +${ach.pointsReward} очков`);
+}
+
+function renderStatsAndAch() {
+  const statsDiv = document.getElementById("statsList");
+  if (statsDiv) {
+    const uniqueCars = new Set(player.garage).size;
+    const maxSpeedCar = player.garage.length > 0 
+      ? getCar(player.garage.reduce((best, id) => (getCar(id).stats.topSpeed > getCar(best).stats.topSpeed ? id : best)))
+      : null;
+      
+    statsDiv.innerHTML = `
+      <div class="stat-row"><span>Всего машин:</span> <span class="val">${player.garage.length}</span></div>
+      <div class="stat-row"><span>Уникальных машин:</span> <span class="val">${uniqueCars}</span></div>
+      <div class="stat-row"><span>Всего очков:</span> <span class="val">★ ${fmt(player.points)}</span></div>
+      <div class="stat-row"><span>Денег на счету:</span> <span class="val">${fmt(player.money)} P</span></div>
+      <div class="stat-row"><span>Сломано деревьев:</span> <span class="val">${player.treesBroken || 0}</span></div>
+      <div class="stat-row"><span>Самая быстрая машина:</span> <span class="val">${maxSpeedCar ? maxSpeedCar.name + " (" + maxSpeedCar.stats.topSpeed + " км/ч)" : "—"}</span></div>
+    `;
+  }
+
+  const achDiv = document.getElementById("achList");
+  if (achDiv) {
+    achDiv.innerHTML = "";
+    ACHIEVEMENTS.forEach(ach => {
+      const isUnlocked = player.unlockedAch.includes(ach.id);
+      const isClaimed = player.claimedAch.includes(ach.id);
+      
+      let current = 0;
+      let target = ach.target || 1;
+      
+      if (ach.id === "dealership") current = player.garage.length;
+      else if (ach.id === "millionaire") current = player.money;
+      else if (ach.id === "freeloader") current = player.usedPromos.length > 0 ? 1 : 0;
+      else if (ach.id === "treehater") current = player.treesBroken || 0;
+      
+      const progressPercent = Math.min(100, (current / target) * 100);
+      
+      let progressText = "";
+      if (ach.id === "dealership") progressText = `${current} / ${target} машин`;
+      else if (ach.id === "millionaire") progressText = `${fmt(current)} / ${fmt(target)} P`;
+      else if (ach.id === "freeloader") progressText = current > 0 ? "Выполнено" : "Не выполнено";
+      else if (ach.id === "treehater") progressText = `${current} / ${target} деревьев`;
+      
+      const card = document.createElement("div");
+      card.className = "ach-card" + (isUnlocked ? " unlocked" : "") + (isClaimed ? " claimed" : "");
+      card.innerHTML = `
+        <div class="ach-header">
+          <div class="ach-icon">${isUnlocked ? ach.icon : "🔒"}</div>
+          <div class="ach-info">
+            <div class="ach-name">${ach.name}</div>
+            <div class="ach-desc">${ach.desc}</div>
+          </div>
+        </div>
+        <div>
+          <div class="ach-progress-bar"><div class="ach-progress-fill" style="width:${progressPercent}%"></div></div>
+          <div class="ach-progress-text">${progressText}</div>
+        </div>
+        <button class="ach-claim-btn" data-id="${ach.id}">ЗАБРАТЬ НАГРАДУ (+${ach.pointsReward} очков${ach.moneyReward > 0 ? ', +' + ach.moneyReward + ' P' : ''})</button>
+      `;
+      achDiv.appendChild(card);
+    });
+    
+    document.querySelectorAll('.ach-claim-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const id = e.target.getAttribute('data-id');
+        claimReward(id);
+      });
+    });
+  }
+}
+
+function renderGarage(){
+  const grid = document.getElementById("garageGrid");
+  grid.innerHTML = "";
+  if (player.garage.length === 0) { grid.innerHTML = "<div style='color:#888;'>Гараж пуст</div>"; return; }
+  player.garage.forEach((id, idx) => {
+    const car = getCar(id); if (!car) return;
+    const card = document.createElement("div");
+    card.className = `car-card r-${car.rarity}` + (idx===player.selected ? " selected" : "");
+    card.innerHTML = `
+      <div class="name">${car.name}</div>
+      <div class="year">${car.year}</div>
+      <div class="cls">${CLASS_LABEL[car.class]}</div>
+      <div class="stats">Vmax: ${car.stats.topSpeed} km/h<br>0-100: ${car.stats.accel}s<br>HND: ${car.stats.handling}/10</div>
+    `;
+    card.addEventListener("click", ()=>{ player.selected = idx; saveGame(); renderGarage(); });
+    grid.appendChild(card);
+  });
+  checkAchievements();
+}
+
+let isSpinning = false;
+
+function openCase(caseType, isFree = false){
+  if (isSpinning) return;
+  const price = caseType === "premium" ? CASE_2_PRICE : CASE_1_PRICE;
+  
+  if (!isFree) {
+    if (player.money < price){ showToast("Недостаточно денег"); return; }
+    player.money -= price; updateUI();
+  }
+  
+  try { playClickSound(); } catch(e) { console.log("Ошибка звука:", e); }
+
+  const chances = caseType === "premium" ? RARITY_CHANCES_PREMIUM : RARITY_CHANCES_BASIC;
+  const roll = Math.random(); let acc = 0, rarity = "common";
+  for (const r in chances){ acc += chances[r]; if (roll <= acc){ rarity = r; break; } }
+  const pool = CARS.filter(c=>c.rarity===rarity);
+  const win = pool[Math.floor(Math.random()*pool.length)];
+  
+  const pts = RARITY_POINTS[win.rarity] || 0;
+  player.points += pts;
+  
+  player.garage.push(win.id); player.selected = player.garage.length-1;
+  saveGame(); renderGarage(); updateUI();
+
+  const track = document.getElementById("caseTrack");
+  track.innerHTML = ""; track.style.transition = "none"; track.style.transform = "translateX(0)";
+  const WINNER_INDEX = 50, totalItems = 60;
+  
+  let recentCars = [];
+  
+  for (let i = 0; i < totalItems; i++) {
+    let car;
+    if (i === WINNER_INDEX) { 
+      car = win; 
+    } else {
+      let attempts = 0;
+      do {
+        const rRoll = Math.random(); let rAcc = 0, rRarity = "common";
+        for (const r in chances){ rAcc += chances[r]; if (rRoll <= rAcc){ rRarity = r; break; } }
+        const rPool = CARS.filter(c=>c.rarity===rRarity);
+        car = rPool[Math.floor(Math.random()*rPool.length)];
+        attempts++;
+      } while (recentCars.includes(car.id) && attempts < 10);
+    }
+    
+    recentCars.push(car.id);
+    if (recentCars.length > 4) recentCars.shift();
+    
+    const item = document.createElement("div");
+    item.className = `roulette-item r-${car.rarity}`;
+    if (i === WINNER_INDEX) item.classList.add("winner");
+    item.innerHTML = `
+      <div class="r-name">${car.name}</div>
+      <div class="r-year">${car.year}</div>
+      <div class="r-class" style="color:${RARITY_COLOR[car.rarity]}">${CLASS_LABEL[car.class]}</div>
+    `;
+    track.appendChild(item);
+  }
+
+  const overlay = document.getElementById("caseAnimationOverlay");
+  overlay.classList.add("show"); isSpinning = true;
+
+  const ITEM_WIDTH = 140, screenWidth = window.innerWidth, centerOffset = screenWidth / 2;
+  const winnerCenter = (WINNER_INDEX * ITEM_WIDTH) + (ITEM_WIDTH / 2);
+  const targetTranslate = -(winnerCenter - centerOffset);
+  const randomOffset = (Math.random() - 0.5) * 60; 
+  const finalTranslate = targetTranslate + randomOffset;
+
+  setTimeout(() => {
+    track.style.transition = "transform 5s cubic-bezier(0.1, 0.7, 0.1, 1)";
+    track.style.transform = `translateX(${finalTranslate}px)`;
+  }, 50);
+
+  setTimeout(() => {
+    isSpinning = false; overlay.classList.remove("show");
+    document.getElementById("resRarity").textContent = RARITY_LABEL[win.rarity];
+    document.getElementById("resRarity").style.color = RARITY_COLOR[win.rarity];
+    document.getElementById("resName").textContent = win.name;
+    document.getElementById("resName").style.color = RARITY_COLOR[win.rarity];
+    document.getElementById("resYear").textContent = win.year + " / " + CLASS_LABEL[win.class];
+    document.getElementById("resPoints").textContent = "+" + pts + " очков";
+    document.getElementById("carBox").style.borderColor = RARITY_COLOR[win.rarity];
+    document.getElementById("caseResult").classList.add("show");
+  }, 5050);
+}
+
+function sellSelected(){
+  if (player.garage.length <= 1){ showToast("Нельзя продать последнюю"); return; }
+  const id = player.garage[player.selected], car = getCar(id);
+  player.money += Math.floor(car.price * 0.7);
+  player.garage.splice(player.selected, 1);
+  if (player.selected >= player.garage.length) player.selected = player.garage.length-1;
+  saveGame(); updateUI(); renderGarage();
+  showToast(`Продано: ${car.name}`);
+}
+
+function applyPromo(){
+  const inp = document.getElementById("promoInput");
+  const code = inp.value.trim().toUpperCase();
+  if (!code) { showToast("Введите код"); return; }
+
+  if (player.usedPromos.includes(code)) {
+    showToast("Этот промокод уже был использован!");
+    return;
+  }
+
+  if (PROMO_CODES[code]) {
+    player.usedPromos.push(code);
+    saveGame();
+    updateUI();
+    
+    if (PROMO_CODES[code] === "premium_case") {
+      showToast("Бонус: Премиум кейс активирован!");
+      player.money += CASE_2_PRICE; 
+      saveGame();
+      updateUI();
+      openCase("premium");
+    }
+    inp.value = "";
+  } else {
+    showToast("Неверный промокод");
+  }
+}
+
+document.getElementById("btn-play").addEventListener("click", ()=>{ showScreen("screen-garage"); renderGarage(); });
+document.getElementById("btn-cases").addEventListener("click", ()=>{ showScreen("screen-cases"); updateUI(); });
+document.getElementById("btn-stats").addEventListener("click", ()=>{ showScreen("screen-stats"); renderStatsAndAch(); });
+document.getElementById("btn-back-garage").addEventListener("click", ()=>showScreen("screen-menu"));
+document.getElementById("btn-back-cases").addEventListener("click", ()=>showScreen("screen-menu"));
+document.getElementById("btn-back-stats").addEventListener("click", ()=>showScreen("screen-menu"));
+document.getElementById("btn-open-case-1").addEventListener("click", ()=>{ initAudio(); openCase("basic"); });
+document.getElementById("btn-open-case-2").addEventListener("click", ()=>{ initAudio(); openCase("premium"); });
+document.getElementById("btn-res-ok").addEventListener("click", ()=>document.getElementById("caseResult").classList.remove("show"));
+document.getElementById("btn-sell").addEventListener("click", sellSelected);
+document.getElementById("btn-promo").addEventListener("click", applyPromo);
+
+document.getElementById("btn-drive").addEventListener("click", ()=>{
+  const id = player.garage[player.selected];
+  if (!id){ showToast("Нет машины"); return; }
+  initAudio();
+  applyCar(id);
+  showScreen(null);
+  document.getElementById("controls").classList.remove("hidden");
+  gameActive = true;
+  
+  document.getElementById("radio-hint").textContent = "Нажми на магнитолу";
+  document.getElementById("radio-hint").style.display = "block";
+  setTimeout(() => { if (gameActive) document.getElementById("radio-hint").style.display = "none"; }, 4000);
+});
+
+document.getElementById("btn-menu").addEventListener("click", ()=>{
+  gameActive = false;
+  document.getElementById("controls").classList.add("hidden");
+  if (engineGain) engineGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1);
+  if (radioPlaying) toggleRadio();
+  showScreen("screen-menu");
+  updateUI();
+});
+
+document.getElementById("btn-crash-ok").addEventListener("click", ()=>{
+  document.getElementById("crashOverlay").classList.remove("show");
+  gameActive = false;
+  document.getElementById("controls").classList.add("hidden");
+  if (engineGain) engineGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1);
+  if (radioPlaying) toggleRadio();
+  showScreen("screen-garage");
+  renderGarage();
+});
+
+document.getElementById("btn-reset-progress").addEventListener("click", ()=>{
+  if (confirm("Вы уверены, что хотите сбросить весь прогресс?")) {
+    localStorage.removeItem("carCollectorSave");
+    location.reload();
+  }
+});
+
+// Экран приветствия
+document.getElementById("btn-start").addEventListener("click", ()=>{
+  document.getElementById("welcome-screen").classList.add("hidden");
+  
+  const loadingScreen = document.getElementById("loading-screen");
+  loadingScreen.classList.remove("hidden");
+  
+  // Асинхронная загрузка (не блокирует поток)
+  preloadChunks();
+});
+
+addEventListener("resize", ()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+    </html>
